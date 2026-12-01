@@ -34,7 +34,7 @@ func TestPlugin(t *testing.T) {
 		ID:                "stackdriver",
 		ConfigSchemaJSON:  configSchemaJSON,
 		SettingsJSONModel: cloudmonitoring.DatasourceJSONData{},
-		SecureKeys:        []string{"privateKey"},
+		SecureKeys:        []string{"privateKey", "wifIdpClientSecret"},
 		SettingsExamples: &pluginschema.SettingsExamples{
 			Examples: map[string]*spec3.Example{
 				"": example(
@@ -79,7 +79,7 @@ func TestPlugin(t *testing.T) {
 					}, nil),
 				"workloadIdentityFederation": example(
 					"Workload Identity Federation",
-					"Federated identity authentication (Grafana Cloud). workloadIdentityPoolProvider is required; wifServiceAccountEmail optionally impersonates a service account. oauthPassThru is set by the editor when this method is chosen.",
+					"Federates the signed-in user's identity (Grafana Cloud). Requires an active user session; use wifIdentityMode 'application' for alerting. workloadIdentityPoolProvider is required; wifServiceAccountEmail optionally impersonates a service account. oauthPassThru is set by the editor when this method is chosen.",
 					map[string]any{
 						"authenticationType":           "workloadIdentityFederation",
 						"defaultProject":               "my-gcp-project",
@@ -87,6 +87,21 @@ func TestPlugin(t *testing.T) {
 						"wifServiceAccountEmail":       "monitoring-viewer@my-gcp-project.iam.gserviceaccount.com",
 						"oauthPassThru":                true,
 					}, nil),
+				"workloadIdentityFederationApplication": example(
+					"Workload Identity Federation with an application identity",
+					"Federates an application identity (an Entra ID service principal or Okta service app) instead of the signed-in user, so it works for alerting, scheduled reports and public dashboards. The plugin fetches the application token from the identity provider with the OAuth2 client credentials grant and exchanges it at Google STS. oauthPassThru is not used in this mode.",
+					map[string]any{
+						"authenticationType":           "workloadIdentityFederation",
+						"wifIdentityMode":              "application",
+						"defaultProject":               "my-gcp-project",
+						"workloadIdentityPoolProvider": "projects/123456789/locations/global/workloadIdentityPools/my-pool/providers/my-provider",
+						"wifServiceAccountEmail":       "monitoring-viewer@my-gcp-project.iam.gserviceaccount.com",
+						"wifIdpTokenUrl":               "https://login.microsoftonline.com/my-tenant-id/oauth2/v2.0/token",
+						"wifIdpClientId":               "00000000-0000-0000-0000-000000000000",
+						"wifIdpScopes":                 []any{"api://00000000-0000-0000-0000-000000000000/.default"},
+					}, map[string]any{
+						"wifIdpClientSecret": map[string]any{"create": "REPLACE_WITH_CLIENT_SECRET"},
+					}),
 				"forwardOAuthIdentity": example(
 					"Forward OAuth Identity",
 					"Forward the signed-in Grafana user's Google OAuth token to Cloud Monitoring. defaultProject is required. Alerting is not supported with this method.",

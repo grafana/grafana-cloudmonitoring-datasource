@@ -65,6 +65,37 @@
               "default": false,
               "x-dsconfig-depends-on": "google_sdk_settings.authenticationType != 'forwardOAuthIdentity'"
             },
+            "wifIdentityMode": {
+              "description": "Which identity is federated to Google Cloud when authenticationType is 'workloadIdentityFederation'. 'user' (the default) federates the signed-in user's token and needs an active user session, so it does not work for alerting, scheduled reports or public dashboards. 'application' federates an application identity (an Entra ID service principal or Okta service app): the plugin fetches the application token itself with the OAuth2 client credentials grant, so it works without a user session. Setting authenticationType to 'workloadIdentityFederationApp' is equivalent to 'workloadIdentityFederation' with this field set to 'application'.",
+              "type": "string",
+              "default": "user",
+              "enum": [
+                "user",
+                "application"
+              ],
+              "x-dsconfig-depends-on": "google_sdk_settings.authenticationType == 'workloadIdentityFederation'"
+            },
+            "wifIdpClientId": {
+              "description": "Client ID of the application (Entra ID service principal or Okta service app) whose identity is federated to Google Cloud.",
+              "type": "string",
+              "x-dsconfig-depends-on": "google_sdk_settings.authenticationType == 'workloadIdentityFederation' \u0026\u0026 jsonData_wifIdentityMode == 'application'",
+              "x-dsconfig-required-when": "google_sdk_settings.authenticationType == 'workloadIdentityFederation' \u0026\u0026 jsonData_wifIdentityMode == 'application'"
+            },
+            "wifIdpScopes": {
+              "description": "Scopes requested from the identity provider (required; both Entra ID and Okta reject client credentials requests without one). Entra ID: api://\u003capp-id\u003e/.default. Okta: a scope defined on the custom authorization server.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "x-dsconfig-depends-on": "google_sdk_settings.authenticationType == 'workloadIdentityFederation' \u0026\u0026 jsonData_wifIdentityMode == 'application'",
+              "x-dsconfig-required-when": "google_sdk_settings.authenticationType == 'workloadIdentityFederation' \u0026\u0026 jsonData_wifIdentityMode == 'application'"
+            },
+            "wifIdpTokenUrl": {
+              "description": "OAuth2 token endpoint of the identity provider that issues the application token (client credentials grant). Entra ID: https://login.microsoftonline.com/\u003ctenant\u003e/oauth2/v2.0/token. Okta: https://\u003corg\u003e.okta.com/oauth2/\u003cauthorization-server-id\u003e/v1/token.",
+              "type": "string",
+              "x-dsconfig-depends-on": "google_sdk_settings.authenticationType == 'workloadIdentityFederation' \u0026\u0026 jsonData_wifIdentityMode == 'application'",
+              "x-dsconfig-required-when": "google_sdk_settings.authenticationType == 'workloadIdentityFederation' \u0026\u0026 jsonData_wifIdentityMode == 'application'"
+            },
             "wifServiceAccountEmail": {
               "description": "Optional. If set, the federated identity impersonates this service account when calling Google APIs.",
               "type": "string",
@@ -84,6 +115,10 @@
       {
         "key": "privateKey",
         "description": "JWT private key (the `private_key` field of the service account key file). Stored in `secureJsonData`."
+      },
+      {
+        "key": "wifIdpClientSecret",
+        "description": "Client secret of the application. Stored in secureJsonData."
       }
     ]
   },
@@ -215,7 +250,7 @@
       },
       "workloadIdentityFederation": {
         "summary": "Workload Identity Federation",
-        "description": "Federated identity authentication (Grafana Cloud). workloadIdentityPoolProvider is required; wifServiceAccountEmail optionally impersonates a service account. oauthPassThru is set by the editor when this method is chosen.",
+        "description": "Federates the signed-in user's identity (Grafana Cloud). Requires an active user session; use wifIdentityMode 'application' for alerting. workloadIdentityPoolProvider is required; wifServiceAccountEmail optionally impersonates a service account. oauthPassThru is set by the editor when this method is chosen.",
         "value": {
           "metadata": {
             "name": "my-datasource"
@@ -225,6 +260,34 @@
               "authenticationType": "workloadIdentityFederation",
               "defaultProject": "my-gcp-project",
               "oauthPassThru": true,
+              "wifServiceAccountEmail": "monitoring-viewer@my-gcp-project.iam.gserviceaccount.com",
+              "workloadIdentityPoolProvider": "projects/123456789/locations/global/workloadIdentityPools/my-pool/providers/my-provider"
+            }
+          }
+        }
+      },
+      "workloadIdentityFederationApplication": {
+        "summary": "Workload Identity Federation with an application identity",
+        "description": "Federates an application identity (an Entra ID service principal or Okta service app) instead of the signed-in user, so it works for alerting, scheduled reports and public dashboards. The plugin fetches the application token from the identity provider with the OAuth2 client credentials grant and exchanges it at Google STS. oauthPassThru is not used in this mode.",
+        "value": {
+          "metadata": {
+            "name": "my-datasource"
+          },
+          "secure": {
+            "wifIdpClientSecret": {
+              "create": "REPLACE_WITH_CLIENT_SECRET"
+            }
+          },
+          "spec": {
+            "jsonData": {
+              "authenticationType": "workloadIdentityFederation",
+              "defaultProject": "my-gcp-project",
+              "wifIdentityMode": "application",
+              "wifIdpClientId": "00000000-0000-0000-0000-000000000000",
+              "wifIdpScopes": [
+                "api://00000000-0000-0000-0000-000000000000/.default"
+              ],
+              "wifIdpTokenUrl": "https://login.microsoftonline.com/my-tenant-id/oauth2/v2.0/token",
               "wifServiceAccountEmail": "monitoring-viewer@my-gcp-project.iam.gserviceaccount.com",
               "workloadIdentityPoolProvider": "projects/123456789/locations/global/workloadIdentityPools/my-pool/providers/my-provider"
             }

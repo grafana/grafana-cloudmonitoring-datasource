@@ -15,3 +15,19 @@ import { config } from '@grafana/runtime';
 export function isCloud(): boolean {
   return config.namespace?.startsWith('stacks-') ?? false;
 }
+
+/** Auth type the backend uses internally for Workload Identity Federation with an application identity. */
+export const WIF_APPLICATION_AUTH_TYPE = 'workloadIdentityFederationApp';
+
+/**
+ * Whether the settings select Workload Identity Federation with an application
+ * identity (client credentials) rather than the signed-in user. Mirrors the
+ * backend's resolveAuthenticationType, including the
+ * 'workloadIdentityFederationApp' authenticationType alias.
+ */
+export function isWIFApplicationIdentity(jsonData: { authenticationType?: string; wifIdentityMode?: string }): boolean {
+  return (
+    jsonData.authenticationType === WIF_APPLICATION_AUTH_TYPE ||
+    (jsonData.authenticationType === 'workloadIdentityFederation' && jsonData.wifIdentityMode === 'application')
+  );
+}

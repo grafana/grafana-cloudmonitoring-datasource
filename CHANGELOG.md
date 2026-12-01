@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add an Application identity mode to Workload Identity Federation (`wifIdentityMode: application`). The plugin fetches an application token from the identity provider (e.g. Entra ID, Okta) with the OAuth2 client credentials grant and exchanges it at Google STS, so alerting, scheduled reports and public dashboards work without a signed-in user. The default User mode, which federates the signed-in user's token, is unchanged.
 - Fix SQL Expressions rejecting Time Series List and SLO results by declaring the `timeseries-multi` frame type ([#137](https://github.com/grafana/grafana-cloudmonitoring-datasource/pull/137))
 
 ## 12.6.7

@@ -27,6 +27,7 @@ import { QueryType, type MetricQuery, type Filter } from './dataquery';
 import { getMetricType, setMetricType } from './functions';
 import { type CloudMonitoringQuery } from './types/query';
 import { type CloudMonitoringOptions, type MetricDescriptor, type PostResponse, type Aggregation } from './types/types';
+import { isWIFApplicationIdentity, WIF_APPLICATION_AUTH_TYPE } from './utils';
 import { CloudMonitoringVariableSupport } from './variables';
 
 export default class CloudMonitoringDatasource extends DataSourceWithBackend<
@@ -42,7 +43,11 @@ export default class CloudMonitoringDatasource extends DataSourceWithBackend<
     public templateSrv: TemplateSrv = getTemplateSrv()
   ) {
     super(instanceSettings);
-    this.authenticationType = instanceSettings.jsonData.authenticationType || 'jwt';
+    // Application-identity WIF has its own auth type: unlike user-token WIF it needs no signed-in
+    // user, so it must not be treated as token forwarding (e.g. it supports alerting).
+    this.authenticationType = isWIFApplicationIdentity(instanceSettings.jsonData)
+      ? WIF_APPLICATION_AUTH_TYPE
+      : instanceSettings.jsonData.authenticationType || 'jwt';
     this.variables = new CloudMonitoringVariableSupport(this);
     this.intervalMs = 0;
     this.annotations = CloudMonitoringAnnotationSupport(this);

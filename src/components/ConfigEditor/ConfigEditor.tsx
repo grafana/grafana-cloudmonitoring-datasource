@@ -15,6 +15,8 @@ import { Alert, Divider, Field, Input, SecureSocksProxySettings, Stack } from '@
 import { type CloudMonitoringOptions, type CloudMonitoringSecureJsonData } from '../../types/types';
 import { isCloud } from '../../utils';
 
+import { WIFApplicationConfig } from './WIFApplicationConfig';
+
 export type Props = DataSourcePluginOptionsEditorProps<CloudMonitoringOptions, CloudMonitoringSecureJsonData>;
 
 export const ConfigEditor = memo(({ options, onOptionsChange }: Props) => {
@@ -25,6 +27,14 @@ export const ConfigEditor = memo(({ options, onOptionsChange }: Props) => {
         privateKey: options.secureJsonFields['privateKey'],
         privateKeyPath: !!options.jsonData.privateKeyPath,
       });
+    }
+    // The SDK sets oauthPassThru for every WIF data source, but only user mode forwards a token.
+    if (
+      options.jsonData.authenticationType === GoogleAuthType.WIF &&
+      options.jsonData.wifIdentityMode === 'application' &&
+      options.jsonData.oauthPassThru
+    ) {
+      options = { ...options, jsonData: { ...options.jsonData, oauthPassThru: false } };
     }
     onOptionsChange(options);
   };
@@ -55,6 +65,9 @@ export const ConfigEditor = memo(({ options, onOptionsChange }: Props) => {
         onOptionsChange={handleOnOptionsChange}
         showServiceAccountImpersonationConfig={showServiceAccountImpersonation}
       />
+      {authenticationType === GoogleAuthType.WIF && (
+        <WIFApplicationConfig options={options} onOptionsChange={onOptionsChange} />
+      )}
       {authenticationType !== GoogleAuthType.ForwardOAuthIdentity && (
         <div className="grafana-info-box" style={{ marginTop: '16px' }}>
           <p>
