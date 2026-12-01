@@ -246,7 +246,9 @@ func newWIFAppMiddleware(cfg wifAppConfig, scopes []string) (httpclient.Middlewa
 // only reports as a generic "Plugin health check failed": this way CheckHealth
 // can name the misconfigured field, and queries fail with the same cause.
 func wifAppConfigErrorMiddleware(cfgErr error) httpclient.Middleware {
-	err := backend.DownstreamError(fmt.Errorf(wifAppConfigErrorMessage, cfgErr))
+	// A Go error string (lowercase, no trailing period); CheckHealth shows the
+	// user-facing wifAppConfigErrorMessage instead.
+	err := backend.DownstreamError(fmt.Errorf("workload identity federation (application) is not configured correctly: %w", cfgErr))
 	return httpclient.NamedMiddlewareFunc("wif-app-config-error", func(_ httpclient.Options, _ http.RoundTripper) http.RoundTripper {
 		return httpclient.RoundTripperFunc(func(*http.Request) (*http.Response, error) {
 			return nil, err
