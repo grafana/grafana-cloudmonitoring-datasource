@@ -40,9 +40,19 @@ export interface CloudMonitoringOptions extends DataSourceOptions {
   enableSecureSocksProxy?: boolean;
   universeDomain?: string;
   oauthPassThru?: boolean;
+  // Workload Identity Federation. 'user' (default) federates the signed-in user's token;
+  // 'application' federates an application identity using the OAuth2 client credentials grant.
+  wifIdentityMode?: WIFIdentityMode;
+  wifIdpTokenUrl?: string;
+  wifIdpClientId?: string;
+  wifIdpScopes?: string[];
 }
 
-export interface CloudMonitoringSecureJsonData extends DataSourceSecureJsonData {}
+export type WIFIdentityMode = 'user' | 'application';
+
+export interface CloudMonitoringSecureJsonData extends DataSourceSecureJsonData {
+  wifIdpClientSecret?: string;
+}
 
 export interface MetricDescriptor {
   valueType: string;

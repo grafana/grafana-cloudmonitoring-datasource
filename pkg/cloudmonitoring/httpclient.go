@@ -42,6 +42,16 @@ func getMiddleware(model *datasourceInfo, routePath string) (httpclient.Middlewa
 		return nil, nil
 	}
 
+	if model.authenticationType == workloadIdentityFederationAppAuthentication {
+		m, err := newWIFAppMiddleware(model.wifApp, routes[routePath].scopes)
+		if err != nil {
+			// Don't fail instance creation: CheckHealth reports the problem by name,
+			// and queries fail with the same error.
+			return wifAppConfigErrorMiddleware(err), nil
+		}
+		return m, nil
+	}
+
 	providerConfig := tokenprovider.Config{
 		RoutePath:         routePath,
 		RouteMethod:       routes[routePath].method,

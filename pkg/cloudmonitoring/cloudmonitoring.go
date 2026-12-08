@@ -65,7 +65,7 @@ const (
 const fromAlertHeaderName = "FromAlert"
 
 const (
-	forwardOAuthIdentityMissingDefaultProjectMessage = "Default project is required when using OAuth passthrough authentication."
+	forwardOAuthIdentityMissingDefaultProjectMessage = "Default project is required when using OAuth passthrough or Workload Identity Federation authentication."
 	forwardOAuthIdentityUnauthorizedMessage          = "401 Unauthorized: Usage of this data source requires you to be authenticated via Google OAuth. If you are signed in via Google, your session token may have expired — sign out and back in to refresh it."
 	forwardOAuthIdentityForbiddenMessage             = "403 Forbidden: Permission denied. Make sure the https://www.googleapis.com/auth/monitoring.read scope is configured in Grafana's Google OAuth settings, and that the signed-in user has the Monitoring Viewer role on the default project."
 	forwardOAuthIdentityAlertingNotSupportedMessage  = "alerting queries are not supported with the Forward OAuth Identity authentication type; use Google JWT File or GCE Default Service Account for data sources used by alerting rules"
@@ -118,7 +118,16 @@ func (ds *DataSource) CheckHealth(ctx context.Context, req *backend.CheckHealthR
 		}, nil
 	}
 
-	if ds.info.oauthPassThru && defaultProject == "" {
+	if ds.info.authenticationType == workloadIdentityFederationAppAuthentication {
+		if err := ds.info.wifApp.validate(); err != nil {
+			return &backend.CheckHealthResult{
+				Status:  backend.HealthStatusError,
+				Message: fmt.Sprintf(wifAppConfigErrorMessage, err),
+			}, nil
+		}
+	}
+
+	if (ds.info.oauthPassThru || ds.info.authenticationType == workloadIdentityFederationAppAuthentication) && defaultProject == "" {
 		return &backend.CheckHealthResult{
 			Status:  backend.HealthStatusError,
 			Message: forwardOAuthIdentityMissingDefaultProjectMessage,
@@ -133,6 +142,12 @@ func (ds *DataSource) CheckHealth(ctx context.Context, req *backend.CheckHealthR
 
 	res, err := ds.info.services[cloudMonitor].client.Do(request)
 	if err != nil {
+		if ds.info.authenticationType == workloadIdentityFederationAppAuthentication {
+			return &backend.CheckHealthResult{
+				Status:  backend.HealthStatusError,
+				Message: wifAppHealthErrorMessage(err),
+			}, nil
+		}
 		return nil, err
 	}
 	defer func() {
@@ -161,6 +176,13 @@ func (ds *DataSource) CheckHealth(ctx context.Context, req *backend.CheckHealthR
 				} else {
 					message = forwardOAuthIdentityForbiddenMessage
 				}
+			}
+		} else if ds.info.authenticationType == workloadIdentityFederationAppAuthentication {
+			switch res.StatusCode {
+			case http.StatusUnauthorized:
+				message = wifAppUnauthorizedMessage
+			case http.StatusForbidden:
+				message = wifAppForbiddenMessage
 			}
 		}
 	}
@@ -198,6 +220,8 @@ type datasourceInfo struct {
 	// Workload Identity Federation fields (read by Grafana Cloud's auth middleware)
 	workloadIdentityPoolProvider string
 	wifServiceAccountEmail       string
+	// Application-identity WIF (plugin-side token exchange)
+	wifApp wifAppConfig
 }
 
 // DatasourceJSONData is the typed jsonData of the data source. Its json tags must stay in sync
@@ -216,6 +240,13 @@ type DatasourceJSONData struct {
 	// Workload Identity Federation fields (read by Grafana Cloud's auth middleware)
 	WorkloadIdentityPoolProvider string `json:"workloadIdentityPoolProvider"`
 	WifServiceAccountEmail       string `json:"wifServiceAccountEmail"`
+	// Application-identity WIF (wifIdentityMode "application", or authenticationType
+	// "workloadIdentityFederationApp"): the plugin fetches the IdP token with the
+	// client credentials grant. The client secret is stored in secureJsonData.wifIdpClientSecret.
+	WifIdentityMode string   `json:"wifIdentityMode"`
+	WifIdpTokenURL  string   `json:"wifIdpTokenUrl"`
+	WifIdpClientID  string   `json:"wifIdpClientId"`
+	WifIdpScopes    []string `json:"wifIdpScopes"`
 	// Not read by this backend directly: grafana-google-sdk-go reads it (utils.GetPrivateKey).
 	// Kept because it is part of the google_sdk_settings pack and the schema test requires a match.
 	PrivateKeyPath string `json:"privateKeyPath"`
@@ -236,6 +267,12 @@ func newDatasourceInfo(httpClientProvider httpclient.Provider, ctx context.Conte
 	if jsonData.AuthenticationType == "" {
 		jsonData.AuthenticationType = jwtAuthentication
 	}
+	jsonData.AuthenticationType = resolveAuthenticationType(jsonData.AuthenticationType, jsonData.WifIdentityMode)
+	if jsonData.AuthenticationType == workloadIdentityFederationAppAuthentication {
+		// The editor sets oauthPassThru for every WIF data source, but application
+		// identity does not forward the caller's token.
+		jsonData.OAuthPassThru = false
+	}
 
 	dsInfo := &datasourceInfo{
 		id:                           settings.ID,
@@ -252,6 +289,18 @@ func newDatasourceInfo(httpClientProvider httpclient.Provider, ctx context.Conte
 		workloadIdentityPoolProvider: jsonData.WorkloadIdentityPoolProvider,
 		wifServiceAccountEmail:       jsonData.WifServiceAccountEmail,
 		services:                     map[string]datasourceService{},
+	}
+
+	if jsonData.AuthenticationType == workloadIdentityFederationAppAuthentication {
+		dsInfo.wifApp = wifAppConfig{
+			Audience:            normalizeAudience(jsonData.WorkloadIdentityPoolProvider, jsonData.UniverseDomain),
+			ServiceAccountEmail: jsonData.WifServiceAccountEmail,
+			IdpTokenURL:         jsonData.WifIdpTokenURL,
+			IdpClientID:         jsonData.WifIdpClientID,
+			IdpClientSecret:     settings.DecryptedSecureJSONData[wifClientSecretKey],
+			IdpScopes:           jsonData.WifIdpScopes,
+			UniverseDomain:      jsonData.UniverseDomain,
+		}
 	}
 
 	dsInfo.privateKey, err = utils.GetPrivateKey(&settings)
