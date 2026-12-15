@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/grafana/grafana-google-sdk-go/pkg/tokenprovider"
 	"github.com/grafana/grafana-google-sdk-go/pkg/utils"
 	"github.com/huandu/xstrings"
 
@@ -119,10 +120,10 @@ func (ds *DataSource) CheckHealth(ctx context.Context, req *backend.CheckHealthR
 	}
 
 	if ds.info.authenticationType == workloadIdentityFederationAppAuthentication {
-		if err := ds.info.wifApp.validate(); err != nil {
+		if err := ds.info.wifApp.Validate(); err != nil {
 			return &backend.CheckHealthResult{
 				Status:  backend.HealthStatusError,
-				Message: fmt.Sprintf(wifAppConfigErrorMessage, err),
+				Message: tokenprovider.WIFAppConfigErrorMessage(err),
 			}, nil
 		}
 	}
@@ -221,7 +222,7 @@ type datasourceInfo struct {
 	workloadIdentityPoolProvider string
 	wifServiceAccountEmail       string
 	// Application-identity WIF (plugin-side token exchange)
-	wifApp wifAppConfig
+	wifApp tokenprovider.WIFAppConfig
 }
 
 // DatasourceJSONData is the typed jsonData of the data source. Its json tags must stay in sync
@@ -292,12 +293,12 @@ func newDatasourceInfo(httpClientProvider httpclient.Provider, ctx context.Conte
 	}
 
 	if jsonData.AuthenticationType == workloadIdentityFederationAppAuthentication {
-		dsInfo.wifApp = wifAppConfig{
-			Audience:            normalizeAudience(jsonData.WorkloadIdentityPoolProvider, jsonData.UniverseDomain),
+		dsInfo.wifApp = tokenprovider.WIFAppConfig{
+			PoolProvider:        jsonData.WorkloadIdentityPoolProvider,
 			ServiceAccountEmail: jsonData.WifServiceAccountEmail,
 			IdpTokenURL:         jsonData.WifIdpTokenURL,
 			IdpClientID:         jsonData.WifIdpClientID,
-			IdpClientSecret:     settings.DecryptedSecureJSONData[wifClientSecretKey],
+			IdpClientSecret:     settings.DecryptedSecureJSONData[tokenprovider.WIFAppClientSecretKey],
 			IdpScopes:           jsonData.WifIdpScopes,
 			UniverseDomain:      jsonData.UniverseDomain,
 		}

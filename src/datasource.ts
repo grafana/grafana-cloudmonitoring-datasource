@@ -21,13 +21,14 @@ import {
   type TemplateSrv,
 } from '@grafana/runtime';
 
+import { isWIFApplicationIdentity, WIF_APPLICATION_AUTH_TYPE } from '@grafana/google-sdk';
+
 import { CloudMonitoringAnnotationSupport } from './annotationSupport';
 import { SLO_BURN_RATE_SELECTOR_NAME } from './constants';
 import { QueryType, type MetricQuery, type Filter } from './dataquery';
 import { getMetricType, setMetricType } from './functions';
 import { type CloudMonitoringQuery } from './types/query';
 import { type CloudMonitoringOptions, type MetricDescriptor, type PostResponse, type Aggregation } from './types/types';
-import { isWIFApplicationIdentity, WIF_APPLICATION_AUTH_TYPE } from './utils';
 import { CloudMonitoringVariableSupport } from './variables';
 
 export default class CloudMonitoringDatasource extends DataSourceWithBackend<
