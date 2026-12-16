@@ -54,7 +54,6 @@ export const ConfigEditor = memo(({ options, onOptionsChange }: Props) => {
         options={options}
         onOptionsChange={handleOnOptionsChange}
         showServiceAccountImpersonationConfig={showServiceAccountImpersonation}
-        enableWIFApplicationMode
       />
       {authenticationType !== GoogleAuthType.ForwardOAuthIdentity && (
         <div className="grafana-info-box" style={{ marginTop: '16px' }}>
