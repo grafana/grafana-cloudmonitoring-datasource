@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	github.com/andybalholm/brotli v1.3.0
 	github.com/grafana/dsconfig/schema v0.0.13
-	github.com/grafana/grafana-google-sdk-go v0.4.4-0.20261215162735-af99149979d7
+	github.com/grafana/grafana-google-sdk-go v0.4.4-0.20261216002922-c618374e1a7b
 	github.com/grafana/grafana-plugin-sdk-go v0.303.1
 	github.com/huandu/xstrings v1.6.6
 	github.com/json-iterator/go v1.1.12
