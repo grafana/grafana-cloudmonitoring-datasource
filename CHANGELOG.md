@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 12.7.0
 
 - Add an Application identity mode to Workload Identity Federation (`wifIdentityMode: application`). The plugin fetches an application token from the identity provider (e.g. Entra ID, Okta) with the OAuth2 client credentials grant and exchanges it at Google STS, so alerting, scheduled reports and public dashboards work without a signed-in user. The default User mode, which federates the signed-in user's token, is unchanged. ([#148](https://github.com/grafana/grafana-cloudmonitoring-datasource/pull/148))
 - Fix SQL Expressions rejecting Time Series List and SLO results by declaring the `timeseries-multi` frame type ([#137](https://github.com/grafana/grafana-cloudmonitoring-datasource/pull/137))
+- Fix a crash for file-provisioned PromQL queries ([#104](https://github.com/grafana/grafana-cloudmonitoring-datasource/pull/104))
+- Update dependencies ([#145](https://github.com/grafana/grafana-cloudmonitoring-datasource/pull/145), [#150](https://github.com/grafana/grafana-cloudmonitoring-datasource/pull/150))
 
 ## 12.6.7
 
