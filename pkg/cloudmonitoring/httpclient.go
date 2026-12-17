@@ -34,12 +34,16 @@ var routes = map[string]routeInfo{
 	},
 }
 
-func getMiddleware(model *datasourceInfo, routePath string) (httpclient.Middleware, error) {
+func getMiddleware(model *datasourceInfo, routePath string, opts httpclient.Options) (httpclient.Middleware, error) {
 	// Token-forwarding auth types (Forward OAuth Identity, Workload Identity
 	// Federation) carry an Authorization header set by Grafana, so there's no
 	// token provider middleware to add.
 	if isTokenForwardingAuth(model.authenticationType) {
 		return nil, nil
+	}
+
+	if model.authenticationType == workloadIdentityFederationAppAuthentication {
+		return newWIFAppMiddleware(model, routePath, opts)
 	}
 
 	providerConfig := tokenprovider.Config{
@@ -88,7 +92,7 @@ func newHTTPClient(model *datasourceInfo, opts httpclient.Options, clientProvide
 		return nil, fmt.Errorf("workloadIdentityFederation requires workloadIdentityPoolProvider to be configured")
 	}
 
-	m, err := getMiddleware(model, route)
+	m, err := getMiddleware(model, route, opts)
 	if err != nil {
 		return nil, err
 	}

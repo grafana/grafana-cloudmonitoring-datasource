@@ -21,6 +21,8 @@ import {
   type TemplateSrv,
 } from '@grafana/runtime';
 
+import { isWIFApplicationIdentity, WIF_APPLICATION_AUTH_TYPE } from '@grafana/google-sdk';
+
 import { CloudMonitoringAnnotationSupport } from './annotationSupport';
 import { SLO_BURN_RATE_SELECTOR_NAME } from './constants';
 import { QueryType, type MetricQuery, type Filter } from './dataquery';
@@ -42,7 +44,11 @@ export default class CloudMonitoringDatasource extends DataSourceWithBackend<
     public templateSrv: TemplateSrv = getTemplateSrv()
   ) {
     super(instanceSettings);
-    this.authenticationType = instanceSettings.jsonData.authenticationType || 'jwt';
+    // Application-identity WIF has its own auth type: unlike user-token WIF it needs no signed-in
+    // user, so it must not be treated as token forwarding (e.g. it supports alerting).
+    this.authenticationType = isWIFApplicationIdentity(instanceSettings.jsonData)
+      ? WIF_APPLICATION_AUTH_TYPE
+      : instanceSettings.jsonData.authenticationType || 'jwt';
     this.variables = new CloudMonitoringVariableSupport(this);
     this.intervalMs = 0;
     this.annotations = CloudMonitoringAnnotationSupport(this);

@@ -52,6 +52,92 @@
       "ui": {
         "component": "switch"
       }
+    },
+    {
+      "id": "jsonData_wifIdentityMode",
+      "key": "wifIdentityMode",
+      "label": "Identity mode",
+      "description": "Which identity is federated to Google Cloud when authenticationType is 'workloadIdentityFederation'. 'user' (the default) federates the signed-in user's token and needs an active user session, so it does not work for alerting, scheduled reports or public dashboards. 'application' federates an application identity (an Entra ID service principal or Okta service app): the plugin fetches the application token itself with the OAuth2 client credentials grant, so it works without a user session. Setting authenticationType to 'workloadIdentityFederationApp' is equivalent to 'workloadIdentityFederation' with this field set to 'application'.",
+      "valueType": "string",
+      "target": "jsonData",
+      "dependsOn": "google_sdk_settings.authenticationType == 'workloadIdentityFederation'",
+      "defaultValue": "user",
+      "validations": [
+        {
+          "type": "allowedValues",
+          "values": ["user", "application"]
+        }
+      ],
+      "ui": {
+        "component": "select",
+        "options": [
+          {
+            "label": "User (forward the signed-in user's token)",
+            "value": "user"
+          },
+          {
+            "label": "Application (client credentials)",
+            "value": "application"
+          }
+        ]
+      }
+    },
+    {
+      "id": "jsonData_wifIdpTokenUrl",
+      "key": "wifIdpTokenUrl",
+      "label": "Identity provider token URL",
+      "description": "OAuth2 token endpoint of the identity provider that issues the application token (client credentials grant). Entra ID: https://login.microsoftonline.com/<tenant>/oauth2/v2.0/token. Okta: https://<org>.okta.com/oauth2/<authorization-server-id>/v1/token.",
+      "valueType": "string",
+      "target": "jsonData",
+      "dependsOn": "google_sdk_settings.authenticationType == 'workloadIdentityFederation' && jsonData_wifIdentityMode == 'application'",
+      "ui": {
+        "component": "input",
+        "placeholder": "https://login.microsoftonline.com/<tenant>/oauth2/v2.0/token"
+      },
+      "requiredWhen": "google_sdk_settings.authenticationType == 'workloadIdentityFederation' && jsonData_wifIdentityMode == 'application'"
+    },
+    {
+      "id": "jsonData_wifIdpClientId",
+      "key": "wifIdpClientId",
+      "label": "Identity provider client ID",
+      "description": "Client ID of the application (Entra ID service principal or Okta service app) whose identity is federated to Google Cloud.",
+      "valueType": "string",
+      "target": "jsonData",
+      "dependsOn": "google_sdk_settings.authenticationType == 'workloadIdentityFederation' && jsonData_wifIdentityMode == 'application'",
+      "ui": {
+        "component": "input"
+      },
+      "requiredWhen": "google_sdk_settings.authenticationType == 'workloadIdentityFederation' && jsonData_wifIdentityMode == 'application'"
+    },
+    {
+      "id": "jsonData_wifIdpScopes",
+      "key": "wifIdpScopes",
+      "label": "Identity provider scopes",
+      "description": "Scopes requested from the identity provider (required; both Entra ID and Okta reject client credentials requests without one). Entra ID: api://<app-id>/.default. Okta: a scope defined on the custom authorization server.",
+      "valueType": "array",
+      "target": "jsonData",
+      "dependsOn": "google_sdk_settings.authenticationType == 'workloadIdentityFederation' && jsonData_wifIdentityMode == 'application'",
+      "ui": {
+        "component": "input",
+        "placeholder": "api://<app-id>/.default"
+      },
+      "item": {
+        "valueType": "string"
+      },
+      "requiredWhen": "google_sdk_settings.authenticationType == 'workloadIdentityFederation' && jsonData_wifIdentityMode == 'application'"
+    },
+    {
+      "id": "secureJsonData_wifIdpClientSecret",
+      "key": "wifIdpClientSecret",
+      "label": "Identity provider client secret",
+      "description": "Client secret of the application. Stored in secureJsonData.",
+      "valueType": "string",
+      "target": "secureJsonData",
+      "dependsOn": "google_sdk_settings.authenticationType == 'workloadIdentityFederation' && jsonData_wifIdentityMode == 'application'",
+      "ui": {
+        "component": "input"
+      },
+      "requiredWhen": "google_sdk_settings.authenticationType == 'workloadIdentityFederation' && jsonData_wifIdentityMode == 'application'"
     }
   ],
   "groups": [
@@ -69,6 +155,11 @@
         "google_sdk_settings.privateKey",
         "google_sdk_settings.workloadIdentityPoolProvider",
         "google_sdk_settings.wifServiceAccountEmail",
+        "jsonData_wifIdentityMode",
+        "jsonData_wifIdpTokenUrl",
+        "jsonData_wifIdpClientId",
+        "jsonData_wifIdpScopes",
+        "secureJsonData_wifIdpClientSecret",
         "google_sdk_settings.usingImpersonation",
         "google_sdk_settings.serviceAccountToImpersonate"
       ]
@@ -106,12 +197,12 @@
     {
       "type": "group",
       "fields": ["google_sdk_settings.workloadIdentityPoolProvider", "google_sdk_settings.wifServiceAccountEmail"],
-      "description": "Workload Identity Federation credentials — workloadIdentityPoolProvider is required for WIF auth; wifServiceAccountEmail is optional impersonation"
+      "description": "Workload Identity Federation credentials — workloadIdentityPoolProvider is required for WIF auth; wifServiceAccountEmail is optional impersonation. With wifIdentityMode 'application', the wifIdp* fields and the wifIdpClientSecret secret are also required."
     }
   ],
   "instructions": [
     {
-      "msg": "Four authentication methods are available, selected via jsonData.authenticationType: 'jwt' (Google JWT File, the default), 'gce' (GCE Default Service Account, only works when Grafana runs on a Google Compute Engine VM; defaultProject may be omitted and is resolved from the metadata server), 'workloadIdentityFederation' (only visible in Grafana Cloud, but the backend accepts it anywhere; requires workloadIdentityPoolProvider), and 'forwardOAuthIdentity' (forward the caller's OAuth token to Cloud Monitoring). Configure exactly one method; the backend switches on this discriminator and only the credentials of the selected method are used. 'workloadIdentityFederation' and 'forwardOAuthIdentity' also require defaultProject, since a project can't be inferred from forwarded tokens, and neither supports alerting queries. Whichever method is used, the identity needs the 'Monitoring Viewer' role on the project and the Cloud Monitoring API must be enabled.",
+      "msg": "Four authentication methods are available, selected via jsonData.authenticationType: 'jwt' (Google JWT File, the default), 'gce' (GCE Default Service Account, only works when Grafana runs on a Google Compute Engine VM; defaultProject may be omitted and is resolved from the metadata server), 'workloadIdentityFederation' (only visible in Grafana Cloud, but the backend accepts it anywhere; requires workloadIdentityPoolProvider), and 'forwardOAuthIdentity' (forward the caller's OAuth token to Cloud Monitoring). Configure exactly one method; the backend switches on this discriminator and only the credentials of the selected method are used. 'workloadIdentityFederation' and 'forwardOAuthIdentity' also require defaultProject, since a project can't be inferred from forwarded tokens, and 'forwardOAuthIdentity' and the default 'user' mode of 'workloadIdentityFederation' do not support alerting queries. For alerting, scheduled reports and public dashboards, use 'workloadIdentityFederation' with wifIdentityMode 'application'. Whichever method is used, the identity needs the 'Monitoring Viewer' role on the project and the Cloud Monitoring API must be enabled.",
       "tags": ["llm", "auth"]
     }
   ]
